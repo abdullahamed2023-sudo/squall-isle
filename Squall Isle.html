@@ -147,10 +147,10 @@ input.select();
 const $=id=>document.getElementById(id),dialog=$('admin-gate'),form=$('admin-gate-form'),input=$('admin-code'),error=$('admin-gate-error');
 const adminHash='78b02491d827660a180ba6da5ac5daff2cde6438a19cc9f3edd31e3a7fb66cd3';
 const hash=async text=>{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')};
-const unlock=()=>{sessionStorage.setItem('squall-admin','1');$('adminbtn').hidden=false;$('padmin').hidden=false;dialog.hidden=true;input.value='';error.textContent='';};
+const unlock=(openPanel=false)=>{sessionStorage.setItem('squall-admin','1');$('adminbtn').hidden=false;$('padmin').hidden=false;dialog.hidden=true;input.value='';error.textContent='';if(openPanel&&typeof open==='function')open('admin')};
 window.requestAdmin=()=>{if(sessionStorage.getItem('squall-admin')==='1'){unlock();return true}dialog.hidden=false;input.focus();return false};
 if(sessionStorage.getItem('squall-admin')==='1')unlock();
-form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='Checking...';try{if(await hash(input.value)===adminHash){unlock();return}error.textContent='Incorrect admin code.';input.select()}catch(e){error.textContent='Could not verify the admin code.'}});
+form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='Checking...';try{if(await hash(input.value)===adminHash){unlock(true);return}error.textContent='Incorrect admin code.';input.select()}catch(e){error.textContent='Could not verify the admin code.'}});
 $('admin-gate-cancel').onclick=()=>{dialog.hidden=true;input.value='';error.textContent=''};
 })();
 </script>
