@@ -59,6 +59,17 @@ input{-webkit-user-select:text;user-select:text}.num{display:flex;flex-wrap:wrap
 .room-row input{min-width:0;padding:9px;border:2px solid #16243a;border-radius:9px;font-size:16px;text-transform:uppercase}
 .room-row button{padding:8px 10px;font-size:15px}
 #net-status{min-height:18px;color:#247d91;font:700 12px system-ui,sans-serif}
+#player-name{width:100%;box-sizing:border-box;padding:9px;border:2px solid #16243a;border-radius:9px;font-size:16px}
+#room-roster{display:grid;gap:6px;margin-top:4px}
+.roster-player{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:#e5f3ff;font:700 13px system-ui,sans-serif}
+.roster-player.host{background:#ffcf3a}
+.roster-player.ready{box-shadow:inset 0 0 0 2px #28a745}
+.roster-dot{width:9px;height:9px;border-radius:50%;background:#4dd2ff}
+.roster-team{margin-left:auto;color:#247d91;font-size:11px}
+#ready-online{width:100%;font-size:15px}
+#nameplates{position:fixed;inset:0;pointer-events:none;z-index:5}
+.nameplate{position:absolute;transform:translate(-50%,-100%);padding:3px 7px;border-radius:7px;background:#10243ddd;color:#fff;font:700 12px system-ui,sans-serif;text-shadow:0 1px 2px #000;white-space:nowrap}
+.nameplate.team{background:#0c5d9ddd;border:1px solid #67d6ff}
 .panel h2{font-size:32px}
 .admin-panel{width:min(680px,calc(100% - 56px));left:50%;transform:translateX(-50%);background:#fffdf4}
 .admin-head{display:flex;align-items:center;justify-content:space-between}
@@ -97,11 +108,12 @@ input{-webkit-user-select:text;user-select:text}.num{display:flex;flex-wrap:wrap
 <button class="mode" data-m="reload">Reload<small>Small island. Respawns until the late storm.</small></button>
 <button class="mode" data-m="creative">Creative<small>Free building and target practice.</small></button>
 <button id="play">Play solo</button>
-<div id="online-card"><h3>Play online</h3><div class="room-row"><input id="room-code" maxlength="6" placeholder="ROOM CODE" autocapitalize="characters" spellcheck="false"><button id="host-online">Host</button><button id="join-online">Join</button></div><div id="net-status">Create a room, then share the 6-letter code.</div></div>
+<div id="online-card"><h3>Play online</h3><input id="player-name" maxlength="16" placeholder="Your name" autocomplete="nickname"><div class="room-row"><input id="room-code" maxlength="6" placeholder="ROOM CODE" autocapitalize="characters" spellcheck="false"><button id="host-online">Host</button><button id="join-online">Join</button></div><div id="net-status">Create a room, then share the 6-letter code.</div><div id="room-roster"></div><button id="ready-online" hidden>Ready</button></div>
 <button id="gear">Settings</button><button id="adminbtn">Admin</button><div id="pad"></div></div>
 <div id="settings" class="panel" hidden><h2>Settings</h2><div id="opts"></div><p><b>Keyboard/mouse:</b> WASD move, mouse aim, left click fire/place, right click aim, Space jump, C crouch, E use, Q build, X switch, F edit, H heal, Shift sprint, P pause.</p><p><b>Controller:</b> left stick move, right stick aim, R2 fire/place, L2 aim, ✕ jump, ○ crouch, □ use/reload, △ and L1/R1 switch, L3 sprint, R3 build, D-pad up edit, D-pad down heal, Options pause.</p><p><b>iPad/touch:</b> left side moves, right side aims. Use the on-screen Build, Swap, Edit, Heal, Use, Crouch, Jump and Fire buttons.</p><button class="back">Back</button></div>
 <div id="admin" class="panel admin-panel" hidden><div class="admin-head"><h2>Admin panel</h2><small>Match controls and rules</small></div><div class="admin-grid"><section class="admin-section"><h3>Match rules</h3><div id="setup"></div></section><section class="admin-section"><h3>Match actions</h3><div class="admin-actions"><button id="save">Save rules</button><button id="astart">Start match</button><button id="aend">End match</button><button id="give">Give resources</button></div><div id="note"></div><ul id="status"></ul></section><section class="admin-section"><h3>Bot difficulty</h3><div id="botlist"></div></section></div><button class="back">Back</button></div>
 <div id="hud" hidden>
+<div id="nameplates"></div>
 <div id="top"><div class="bar"><i id="hp"></i></div><div class="bar"><i id="sh" style="background:#3fd0ff"></i></div><div id="info"></div><div id="st"></div><div id="fps"></div></div>
 <canvas id="map" width="140" height="140"></canvas><div id="feed"></div><div id="cross">+</div><div id="tip"></div><div id="place"></div><div id="inv"></div>
 <div id="touch"><button data-a="build">Build</button><button data-a="swap">Swap</button><button data-a="pause">Pause</button><button data-a="edit">Edit</button><button data-a="heal">Heal</button><button data-a="use">Use</button><button data-a="crouch">Crouch</button><button data-a="jump">Jump</button><button data-a="fire">Fire</button></div>
@@ -165,7 +177,7 @@ const RAR=[['Common','#cfd6dd',1],['Uncommon','#4ce06b',1.15],['Rare','#3fa9ff',
 const TOWNS=[['Sunny Square',0,0],['Driftwood Docks',-200,150],['Pine Hollow',180,-180],['Copper Farm',190,160],['Windy Ridge',-170,-180],['Palm Point',0,230],['Rusty Yard',-230,-10],['Frost Camp',40,-230],['Melon Market',110,20]];
 const HILLS=[[-50,-40,9,18],[55,35,12,22],[10,-65,7,16],[-60,50,6,14],[-120,90,14,35],[140,-60,18,40],[100,220,10,28],[-90,-130,12,30]];
 let W=300,towns=[],houses=[],G={},OP=[],land,hits=0,from='lobby',AC,db=null,matchStart=0;
-let peer=null,netRole='solo',netConn=null,netPeers=new Map(),netInputs=new Map(),netLastSync=0,netInput={};
+let peer=null,netRole='solo',netConn=null,netPeers=new Map(),netInputs=new Map(),netPlayers=new Map(),netLastSync=0,netInput={},netName='Player',netReady=false,nameplateEls=new Map();
 const H=(x,z)=>HILLS.reduce((h,[a,b,k,r])=>h+k*Math.exp(-((x-a)**2+(z-b)**2)/(r*r)),0)+Math.sin(x*.018)*1.15+Math.sin(z*.021)*.9+Math.sin((x+z)*.012)*.55;
 const S={botHp:100,dmg:1,speed:1,help:50,assist:1,ammo:0,norecoil:0,mode:'royale',map:'big',cbots:0,bots:19,mix:'Mixed',storm:1,building:1,unlimited:0,respawn:0,hp:100,shield:0,mats:100,sens:2.6,dead:.15,invert:0,quality:'medium',res:1,fps:1,buildControl:'toggle',fallDamage:1};
 try{Object.assign(S,JSON.parse(localStorage.getItem('squall')))}catch(e){}
@@ -260,10 +272,10 @@ mk(new THREE.SphereGeometry(.34,10,8),'#ffd9b0',0,1.72,0,g);
 box(.5,.14,.12,'#16243a',0,1.77,.3,g);
 box(.04,.3,.04,'#16243a',0,2.15,0,g);mk(new THREE.SphereGeometry(.11,6,5),c,0,2.33,0,g);
 g.weapon=gunModel(0,0,g);g.weaponW=0;g.weaponR=0;g.weaponKind='gun';g.arms=[-.43,.43].map(x=>mk(new THREE.CylinderGeometry(.11,.13,.62,8),c,x,1.08,0,g));box(.46,.52,.24,'#2b3a55',0,1.12,-.4,g);world.add(g);return g}
-function spawn(name,bot,c,x,z){const a={name,bot,color:c,x,y:70,z,vy:0,yaw:rnd(0,6.3),pitch:-.2,max:bot?S.botHp:S.hp,maxSh:Math.max(100,bot?0:S.shield),kick:0,hp:bot?S.botHp:S.hp,sh:bot?0:S.shield,mats:bot?60:S.mats,inv:[{k:'mallet'}],sel:0,alive:true,drop:true,cd:0,think:rnd(0,.3),seen:0,side:0,slide:0,kills:0,g:model(c)};A.push(a);return a}
+function spawn(name,bot,c,x,z){const a={name,bot,color:c,team:bot?0:1,x,y:70,z,vy:0,yaw:rnd(0,6.3),pitch:-.2,max:bot?S.botHp:S.hp,maxSh:Math.max(100,bot?0:S.shield),kick:0,hp:bot?S.botHp:S.hp,sh:bot?0:S.shield,mats:bot?60:S.mats,inv:[{k:'mallet'}],sel:0,alive:true,drop:true,cd:0,think:rnd(0,.3),seen:0,side:0,slide:0,kills:0,g:model(c)};A.push(a);return a}
 
 function lobby(){reset();state='lobby';from='lobby';idle=model('#ffcf3a');idle.position.set(12,H(12,12),12);storm.visible=false;show('lobby')}
-function start(skipNet=false){if(netRole==='peer'&&!skipNet)return;reset();const c=S.mode=='creative';const [px,pz]=c?[0,30]:spot();me=spawn('You',null,'#ffcf3a',px,pz);me.netId=netRole==='peer'?peer.id:'host';
+function start(skipNet=false){if(netRole==='peer'&&!skipNet)return;reset();const c=S.mode=='creative';const [px,pz]=c?[0,30]:spot();me=spawn(netRole==='solo'?'You':netName,null,'#ffcf3a',px,pz);me.netId=netRole==='peer'?peer.id:'host';me.team=1;
 const n=netRole==='peer'?0:c?S.cbots:S.bots;for(let i=0;i<n;i++){const [x,z]=spot();const a=spawn('Bot '+(i+1),diffs[i%diffs.length]||'Medium',['#ff6b57','#19b5a5','#8c6bff','#ff8fc7','#3f7bff','#7bbf2e'][i%6],x,z);a.netId='bot-'+i}
 if(netRole==='host')for(const id of netPeers.keys())netCreateRemote(id);
 if(c)for(let w=0;w<4;w++)me.inv.push({k:'gun',w,r:3,ammo:GUNS[w][3]});if(S.mode=='reload')A.forEach(a=>a.inv.push({...gun(),r:0}));
@@ -278,19 +290,22 @@ function feed(t){const d=document.createElement('div');d.textContent=t;$('feed')
 
 function netStatus(t){$('net-status').textContent=t}
 function netBroadcast(msg){for(const c of netPeers.values())if(c.open)c.send(msg)}
-function netSnapshot(){return{type:'snapshot',storm:{r:st.r,x:st.x,z:st.z,nr:st.nr,nx:st.nx,nz:st.nz,t:st.t,dur:st.dur,shrink:st.shrink,phase:st.phase},actors:A.map(a=>({id:a.netId,name:a.name,color:a.color,x:a.x,y:a.y,z:a.z,yaw:a.yaw,pitch:a.pitch,hp:a.hp,sh:a.sh,max:a.max,maxSh:a.maxSh,mats:a.mats,alive:a.alive,drop:a.drop,kills:a.kills,sel:a.sel,inv:a.inv.map(i=>({...i}))}))}}
+function netRenderRoster(){const root=$('room-roster');root.textContent='';const players=[...netPlayers.values()].sort((a,b)=>b.host-a.host);for(const p of players){const d=document.createElement('div');d.className='roster-player'+(p.host?' host':'')+(p.ready?' ready':'');d.innerHTML='<i class="roster-dot"></i><span></span><b class="roster-team"></b>';d.querySelector('span').textContent=p.name+(p.host?' (Host)':'');d.querySelector('.roster-team').textContent=p.ready?'READY · TEAM 1':'TEAM 1';root.append(d)}}
+function netBroadcastRoster(){const msg={type:'roster',players:[...netPlayers.values()]};netBroadcast(msg);netRenderRoster()}
+function netSnapshot(){return{type:'snapshot',storm:{r:st.r,x:st.x,z:st.z,nr:st.nr,nx:st.nx,nz:st.nz,t:st.t,dur:st.dur,shrink:st.shrink,phase:st.phase},actors:A.map(a=>({id:a.netId,name:a.name,color:a.color,team:a.team,x:a.x,y:a.y,z:a.z,yaw:a.yaw,pitch:a.pitch,hp:a.hp,sh:a.sh,max:a.max,maxSh:a.maxSh,mats:a.mats,alive:a.alive,drop:a.drop,kills:a.kills,sel:a.sel,inv:a.inv.map(i=>({...i}))}))}}
 function netSendSnapshot(c){if(c&&c.open)c.send(netSnapshot())}
-function netCreateRemote(id){if(A.some(a=>a.netId===id))return;const [x,z]=spot(),a=spawn('Player '+(A.filter(x=>x.netId&&x.netId!=='host'&&!x.netId.startsWith('bot-')).length+1),null,['#4dd2ff','#ff68b3','#a78bfa'][netPeers.size%3],x,z);a.netId=id;a.netRemote=true;netInputs.set(id,{})}
-function netAccept(c){c.on('open',()=>{netPeers.set(c.peer,c);netInputs.set(c.peer,{});netStatus('Friend connected: '+c.peer);c.on('data',m=>netHandlePeer(m,c.peer));if(state==='play'){netCreateRemote(c.peer);c.send({type:'start',mode:S.mode,map:S.map});netSendSnapshot(c)}})}
-function netHandlePeer(m,id){if(netRole==='host'){if(m.type==='join'){if(state==='play')netCreateRemote(id);netStatus('Friend joined the room');if(state==='play'){const c=netPeers.get(id);if(c){c.send({type:'start',mode:S.mode,map:S.map});netSendSnapshot(c)}}}else if(m.type==='input')netInputs.set(id,m.input);return}
+function netCreateRemote(id){if(A.some(a=>a.netId===id))return;const [x,z]=spot(),p=netPlayers.get(id),a=spawn(p?.name||'Friend',null,['#4dd2ff','#ff68b3','#a78bfa'][netPeers.size%3],x,z);a.netId=id;a.netRemote=true;a.team=1;netInputs.set(id,{})}
+function netAccept(c){c.on('open',()=>{netPeers.set(c.peer,c);netInputs.set(c.peer,{});netStatus('Friend connected');c.on('data',m=>netHandlePeer(m,c.peer));c.on('close',()=>{netPeers.delete(c.peer);netPlayers.delete(c.peer);netInputs.delete(c.peer);netBroadcastRoster();netStatus('A friend left the room')});if(state==='play'){netCreateRemote(c.peer);c.send({type:'start',mode:S.mode,map:S.map});netSendSnapshot(c)}})}
+function netHandlePeer(m,id){if(netRole==='host'){if(m.type==='join'){netPlayers.set(id,{id,name:m.name||'Friend',team:1,ready:false,host:false});netBroadcastRoster();netStatus(m.name+' joined your team');if(state==='play')netCreateRemote(id);if(state==='play'){const c=netPeers.get(id);if(c){c.send({type:'start',mode:S.mode,map:S.map});netSendSnapshot(c)}}}else if(m.type==='ready'){const p=netPlayers.get(id);if(p){p.ready=m.ready;netBroadcastRoster()} }else if(m.type==='input')netInputs.set(id,m.input);return}
 if(m.type==='start'){S.mode=m.mode;S.map=m.map;start(true)}
+else if(m.type==='roster'){netPlayers=new Map(m.players.map(p=>[p.id,p]));netRenderRoster()}
 else if(m.type==='snapshot')netApplySnapshot(m)}
-function netApplySnapshot(m){if(!st||!m.storm)return;Object.assign(st,m.storm);const ids=new Set(m.actors.map(s=>s.id));for(const s of m.actors){let a=A.find(x=>x.netId===s.id);if(!a){a=spawn(s.name,null,s.color,s.x,s.z);a.netId=s.id;a.netRemote=true}Object.assign(a,{name:s.name,x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch,hp:s.hp,sh:s.sh,max:s.max,maxSh:s.maxSh,mats:s.mats,alive:s.alive,drop:s.drop,kills:s.kills,sel:s.sel,inv:s.inv.map(i=>({...i}))});a.g.position.set(a.x,a.y,a.z);a.g.rotation.y=a.yaw;a.g.visible=a.alive;if(s.id===peer.id)me=a}
+function netApplySnapshot(m){if(!st||!m.storm)return;Object.assign(st,m.storm);const ids=new Set(m.actors.map(s=>s.id));for(const s of m.actors){let a=A.find(x=>x.netId===s.id);if(!a){a=spawn(s.name,null,s.color,s.x,s.z);a.netId=s.id;a.netRemote=true}Object.assign(a,{name:s.name,team:s.team===undefined?1:s.team,x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch,hp:s.hp,sh:s.sh,max:s.max,maxSh:s.maxSh,mats:s.mats,alive:s.alive,drop:s.drop,kills:s.kills,sel:s.sel,inv:s.inv.map(i=>({...i}))});a.g.position.set(a.x,a.y,a.z);a.g.rotation.y=a.yaw;a.g.visible=a.alive;if(s.id===peer.id)me=a}
 for(const a of A)if(a.netId&&!ids.has(a.netId)){a.alive=false;a.g.visible=false}}
 function netPlayer(a,dt){const i=netInputs.get(a.netId)||{},sp=S.speed*(i.sprint?9:6),s=Math.sin(a.yaw),c=Math.cos(a.yaw);a.yaw=i.yaw??a.yaw;a.pitch=i.pitch??a.pitch;if(i.crouch)a.ducked=!a.ducked;if(i.sprint)a.run=!a.run;if(i.buildHold)a.buildMode=!!i.build;else if(i.build)a.buildMode=!a.buildMode;if(i.swap)a.piece=((a.piece||0)+1)%4;a.crouch=a.ducked||a.slide>0;move(a,(-s*(i.my||0)-c*(i.mx||0))*sp,(-c*(i.my||0)+s*(i.mx||0))*sp,i.jump,dt);if(i.fire&&a.cd<=0){if(a.buildMode)place(a,a.piece||0);else attack(a,muzzle(a),dirOf(a.yaw,a.pitch))}if(i.use){const l=nearest(a);if(l)take(a,l);else reload(a)}if(i.heal){const j=a.inv.findIndex(x=>x.k==='med'&&a.hp<a.max||x.k==='shield'&&a.sh<a.maxSh);if(j>0){a.sel=j;attack(a)}}}
 function netTick(t){if(netRole==='host'&&state==='play'&&t-netLastSync>100){netBroadcast(netSnapshot());netLastSync=t}else if(netRole==='peer'&&netConn&&state==='play'&&t-netLastSync>100){netConn.send({type:'input',input:netInput});netLastSync=t}}
-function hostOnline(){if(!window.Peer)return netStatus('Online service unavailable. Check your connection.');let code=$('room-code').value.trim().toUpperCase();if(!code)code=Math.random().toString(36).slice(2,8).toUpperCase();$('room-code').value=code;if(peer)peer.destroy();netRole='host';netPeers.clear();netStatus('Creating room...');peer=new Peer('squallisle-'+code);peer.on('open',()=>{netStatus('Room '+code+' ready. Share this code.');$('play').textContent='Start online match'});peer.on('connection',netAccept);peer.on('error',()=>netStatus('Could not create room. Try another code.'))}
-function joinOnline(){if(!window.Peer)return netStatus('Online service unavailable. Check your connection.');const code=$('room-code').value.trim().toUpperCase();if(!code)return netStatus('Enter the 6-letter room code.');if(peer)peer.destroy();netRole='peer';netStatus('Joining room '+code+'...');peer=new Peer();peer.on('open',()=>{netConn=peer.connect('squallisle-'+code,{reliable:true});netConn.on('open',()=>{netStatus('Connected. Waiting for host...');netConn.send({type:'join',name:'Friend'});$('play').disabled=true});netConn.on('data',m=>netHandlePeer(m,peer.id));netConn.on('error',()=>netStatus('Could not join. Check the code.'))});peer.on('error',()=>netStatus('Could not join. Check the code.'))}
+function hostOnline(){if(!window.Peer)return netStatus('Online service unavailable. Check your connection.');let code=$('room-code').value.trim().toUpperCase();if(!code)code=Math.random().toString(36).slice(2,8).toUpperCase();$('room-code').value=code;netName=$('player-name').value.trim()||'Host';$('player-name').value=netName;try{localStorage.setItem('squall-name',netName)}catch(e){}if(peer)peer.destroy();netRole='host';netPeers.clear();netPlayers=new Map([['host',{id:'host',name:netName,team:1,ready:true,host:true}]]);netRenderRoster();netStatus('Creating room...');peer=new Peer('squallisle-'+code);peer.on('open',()=>{netStatus('Room '+code+' ready. Share this code.');$('play').textContent='Start online match';$('ready-online').hidden=true});peer.on('connection',netAccept);peer.on('error',()=>netStatus('Could not create room. Try another code.'))}
+function joinOnline(){if(!window.Peer)return netStatus('Online service unavailable. Check your connection.');const code=$('room-code').value.trim().toUpperCase();if(!code)return netStatus('Enter the 6-letter room code.');netName=$('player-name').value.trim()||'Friend';$('player-name').value=netName;try{localStorage.setItem('squall-name',netName)}catch(e){}if(peer)peer.destroy();netRole='peer';netReady=false;netStatus('Joining room '+code+'...');peer=new Peer();peer.on('open',()=>{netConn=peer.connect('squallisle-'+code,{reliable:true});netConn.on('open',()=>{netStatus('Connected. Waiting for host...');netConn.send({type:'join',name:netName});$('play').disabled=true;$('ready-online').hidden=false});netConn.on('data',m=>netHandlePeer(m,peer.id));netConn.on('error',()=>netStatus('Could not join. Check the code.'))});peer.on('error',()=>netStatus('Could not join. Check the code.'))}
 
 function hurt(a,n,by,inStorm,headshot=false){if(!a.alive||state!='play'||(a===me&&S.mode=='creative'))return;const total=n;if(!inStorm){const s=Math.min(a.sh,n);a.sh-=s;n-=s}a.hp-=n;
 if(by===me){pop(a,headshot?'HEADSHOT':total);$('cross').textContent=headshot?'✦':'✕';beep(headshot?1200:900,.07);setTimeout(()=>$('cross').textContent='+',150)}
@@ -310,7 +325,7 @@ a.cd=g?g[2]:.45;if(g&&a===me&&!S.norecoil)a.kick+=[.025,.012,.07,.1][it.w];if(a=
 const pellets=g&&it.w===2?6:1,jitter=g?g[5]*(a===me&&held('aim')?0.35:1):0,perPellet=g?g[1]/pellets:g[1];
 for(let p=0;p<pellets;p++){let dir=d;if(jitter){dir={x:d.x+rnd(-jitter,jitter),y:d.y+rnd(-jitter,jitter),z:d.z+rnd(-jitter,jitter)};const len=Math.hypot(dir.x,dir.y,dir.z)||1;dir={x:dir.x/len,y:dir.y/len,z:dir.z/len}}
 let [wall,hit]=cast(o,dir,g?g[4]:3.2),tgt=null,headshot=false;
-for(const e of A){if(e===a||!e.alive)continue;const x=e.x-o.x,y=e.y+1.1-o.y,z=e.z-o.z,t=x*dir.x+y*dir.y+z*dir.z;
+for(const e of A){if(e===a||!e.alive||(a.team===1&&e.team===1))continue;const x=e.x-o.x,y=e.y+1.1-o.y,z=e.z-o.z,t=x*dir.x+y*dir.y+z*dir.z;
 if(t>0&&t<wall&&Math.hypot(dir.x*t-x,dir.z*t-z)<(g?.65:1.1)&&Math.abs(dir.y*t-y)<1.2){wall=t;tgt=e;hit=null;headshot=o.y+dir.y*t-e.y>1.65}}
 if(g){const m=new THREE.Mesh(unit,glow);m.position.set(o.x+dir.x*wall/2,o.y-.2+dir.y*wall/2,o.z+dir.z*wall/2);m.scale.set(.05,.05,wall);m.lookAt(o.x+dir.x*wall,o.y-.2+dir.y*wall,o.z+dir.z*wall);world.add(m);T.push({m,t:.06})}
 if(tgt)hurt(tgt,g?perPellet*RAR[it.r][2]*(a.bot?.6:S.dmg)*(headshot?2:1):20*(a.bot?1:S.dmg),a,false,headshot);
@@ -444,7 +459,11 @@ buildPreview();
 const a=me,d=dirOf(a.yaw,a.pitch+a.kick),e=eye(a),o={x:e.x-Math.cos(a.yaw)*.8,y:e.y+.3,z:e.z+Math.sin(a.yaw)*.8};
 const D=Math.max(.5,cast(o,{x:-d.x,y:-d.y,z:-d.z},held('aim')?2.5:5)[0]-.2);
 sun.target.position.set(a.x,a.y,a.z);sun.position.set(a.x+30,a.y+60,a.z+20);cam.position.set(o.x-d.x*D,o.y-d.y*D,o.z-d.z*D);cam.lookAt(o.x+d.x*20,o.y+d.y*20,o.z+d.z*20);
-cam.fov=held('aim')?(a.inv[a.sel].w==3?24:50):70;cam.updateProjectionMatrix();hud()}
+cam.fov=held('aim')?(a.inv[a.sel].w==3?24:50):70;cam.updateProjectionMatrix();updateNameplates();hud()}
+
+function updateNameplates(){const root=$('nameplates');if(state!='play'||netRole==='solo'){root.textContent='';nameplateEls.clear();return}
+const ids=new Set();for(const a of A){if(!a.alive||a.team!==1)continue;ids.add(a.netId||a.name);let el=nameplateEls.get(a.netId||a.name);if(!el){el=document.createElement('div');el.className='nameplate team';root.append(el);nameplateEls.set(a.netId||a.name,el)}el.textContent=a.name+(a===me?' (You)':' · TEAM');const v=new THREE.Vector3(a.x,a.y+2.7,a.z).project(cam);el.hidden=v.z>1;el.style.left=(v.x+1)*50+'%';el.style.top=(1-v.y)*50+'%'}
+for(const [id,el] of nameplateEls)if(!ids.has(id)){el.remove();nameplateEls.delete(id)}}
 
 function hud(){const a=me;syncWeapon(a);$('hp').style.width=a.hp/a.max*100+'%';$('sh').style.width=a.sh/a.maxSh*100+'%';
 $('info').textContent=`Health ${Math.ceil(a.hp)}, shield ${Math.ceil(a.sh)}, wood ${S.unlimited?'∞':a.mats}, players left ${A.filter(x=>x.alive).length}, eliminations ${a.kills}`;
@@ -487,6 +506,7 @@ document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.m)
 addEventListener('admin-unlocked',()=>open('admin'));
 $('play').onclick=$('astart').onclick=()=>start();$('resume').onclick=resume;$('quit').onclick=$('aend').onclick=$('again').onclick=lobby;
 $('host-online').onclick=hostOnline;$('join-online').onclick=joinOnline;
+$('ready-online').onclick=()=>{netReady=!netReady;$('ready-online').textContent=netReady?'Ready! Click to unready':'Ready';$('ready-online').classList.toggle('on',netReady);if(netConn&&netConn.open)netConn.send({type:'ready',ready:netReady});};
 $('gear').onclick=()=>open('settings');$('adminbtn').onclick=$('padmin').onclick=()=>{if(requestAdmin())open('admin')};
 $('give').onclick=()=>{me.max=me.hp=S.hp;me.maxSh=Math.max(100,S.shield);me.sh=S.shield;me.mats=S.mats;$('note').textContent='Applied to you.'};
 $('save').onclick=async()=>{save();if(!db){$('note').textContent='Saved on this device only.';return}
@@ -507,5 +527,6 @@ else if(state=='pause'){if(hit('pause')||hit('jump'))resume()}
 else if(state=='end'){if(hit('jump'))lobby()}
 else if(hit('pause'))pause();else update(dt,i);
 R.render(scene,cam)}
+try{$('player-name').value=localStorage.getItem('squall-name')||''}catch(e){}
 botList();setMode(S.mode);apply();lobby();connect();requestAnimationFrame(frame);
 </script></body></html>
