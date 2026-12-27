@@ -166,20 +166,23 @@ const TOWNS=[['Sunny Square',0,0],['Driftwood Docks',-200,150],['Pine Hollow',18
 const HILLS=[[-50,-40,9,18],[55,35,12,22],[10,-65,7,16],[-60,50,6,14],[-120,90,14,35],[140,-60,18,40],[100,220,10,28],[-90,-130,12,30]];
 let W=300,towns=[],houses=[],G={},OP=[],land,hits=0,from='lobby',AC,db=null,matchStart=0;
 let peer=null,netRole='solo',netConn=null,netPeers=new Map(),netInputs=new Map(),netLastSync=0,netInput={};
-const H=(x,z)=>HILLS.reduce((h,[a,b,k,r])=>h+k*Math.exp(-((x-a)**2+(z-b)**2)/(r*r)),0);
+const H=(x,z)=>HILLS.reduce((h,[a,b,k,r])=>h+k*Math.exp(-((x-a)**2+(z-b)**2)/(r*r)),0)+Math.sin(x*.018)*1.15+Math.sin(z*.021)*.9+Math.sin((x+z)*.012)*.55;
 const S={botHp:100,dmg:1,speed:1,help:50,assist:1,ammo:0,norecoil:0,mode:'royale',map:'big',cbots:0,bots:19,mix:'Mixed',storm:1,building:1,unlimited:0,respawn:0,hp:100,shield:0,mats:100,sens:2.6,dead:.15,invert:0,quality:'medium',res:1,fps:1,buildControl:'toggle',fallDamage:1};
 try{Object.assign(S,JSON.parse(localStorage.getItem('squall')))}catch(e){}
 
-const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.12;R.outputEncoding=THREE.sRGBEncoding;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd8ff);scene.fog=new THREE.Fog(0x8fd8ff,60,210);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(430,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{},vertexShader:'varying vec3 vPos;void main(){vPos=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vPos;void main(){float h=smoothstep(-.15,.75,normalize(vPos).y);vec3 low=vec3(.56,.82,.94);vec3 high=vec3(.12,.38,.72);gl_FragColor=vec4(mix(low,high,h),1.0);}'}));sky.frustumCulled=false;scene.add(sky);
+const sunDisk=new THREE.Mesh(new THREE.SphereGeometry(12,18,12),new THREE.MeshBasicMaterial({color:0xfff1c8}));sunDisk.position.set(270,170,-250);scene.add(sunDisk);
 const cam=new THREE.PerspectiveCamera(70,1,.1,600);
-scene.add(new THREE.HemisphereLight(0xffffff,0x5a7d4a,.8));
-const sun=new THREE.DirectionalLight(0xfff0c8,.6);sun.position.set(60,90,30);scene.add(sun,sun.target);R.shadowMap.enabled=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,far:250});sun.shadow.camera.updateProjectionMatrix();
+scene.add(new THREE.HemisphereLight(0xffffff,0x5a7d4a,.95));
+const sun=new THREE.DirectionalLight(0xfff0c8,1.05);sun.position.set(60,90,30);sun.castShadow=true;scene.add(sun,sun.target);R.shadowMap.enabled=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0008;sun.shadow.radius=3;Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,far:280});sun.shadow.camera.updateProjectionMatrix();
 const mats={},M=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
 let world=new THREE.Group();
 function mk(geo,c,x,y,z,p){const m=new THREE.Mesh(geo,M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;(p||world).add(m);return m}
 const GEO={},box=(w,h,d,c,x,y,z,p)=>mk(GEO[w+'_'+h+'_'+d]||(GEO[w+'_'+h+'_'+d]=new THREE.BoxGeometry(w,h,d)),c,x,y,z,p);
-const puff=new THREE.DodecahedronGeometry(1),pine=new THREE.ConeGeometry(2.2,3.6,7),beamMat=new THREE.MeshBasicMaterial({color:0xffe566,transparent:true,opacity:.28,depthWrite:false});
+const puff=new THREE.DodecahedronGeometry(1),pine=new THREE.ConeGeometry(2.2,3.6,7),grassGeo=new THREE.ConeGeometry(.08,.48,5),beamMat=new THREE.MeshBasicMaterial({color:0xffe566,transparent:true,opacity:.28,depthWrite:false});
 function gunModel(w,r=0,p=world){const g=new THREE.Group(),metal=w===3?'#20272d':'#2d343b',accent=RAR[r][1],stock=w===2?'#5a321f':'#20272d';
 const add=(ww,h,d,c,x,y,z)=>box(ww,h,d,c,x,y,z,g);
 add(w===3?1.05:.72,.22,w===2?1.25:w===1?.72:1.05,metal,0,.08,.15);
@@ -198,7 +201,7 @@ mk(new THREE.BoxGeometry(2000,1,2000),0x2b9fd9,0,-2,0,scene);
 const storm=new THREE.Mesh(new THREE.CylinderGeometry(1,1,90,48,1,true),new THREE.MeshBasicMaterial({color:0xff4f8b,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));scene.add(storm);
 const unit=new THREE.BoxGeometry(1,1,1),glow=new THREE.MeshBasicMaterial({color:0xfff27a});
 
-let O=[],A=[],L=[],T=[],me,st,idle,state='lobby',build=false,piece=0,time=0,diffs=[],invHTML='';
+let O=[],A=[],L=[],T=[],me,st,idle,state='lobby',build=false,piece=0,time=0,diffs=[],invHTML='',preview=null,previewKey='',previewValid=true;
 
 const cells=(o,fn)=>{for(let i=Math.floor((o.x0-.5)/16);i<=Math.floor((o.x1+.5)/16);i++)for(let j=Math.floor((o.z0-.5)/16);j<=Math.floor((o.z1+.5)/16);j++)fn(i+','+j)};
 const near=(x,z)=>G[Math.floor(x/16)+','+Math.floor(z/16)]||[];
@@ -225,7 +228,7 @@ function gun(){const w=Math.random()*GUNS.length|0,q=Math.random(),r=q<.55?0:q<.
 const loot=()=>Math.random()<.65?gun():{k:Math.random()<.5?'med':'shield'};
 
 const spot=()=>{const [,x,z]=towns[Math.random()*towns.length|0];return[x+rnd(-30,30),z+rnd(-30,30)]};
-function reset(){scene.remove(world);world=new THREE.Group();scene.add(world);O=[];A=[];L=[];T=[];OP=[];G={};houses=[];hits=0;
+function reset(){scene.remove(world);world=new THREE.Group();scene.add(world);O=[];A=[];L=[];T=[];OP=[];G={};houses=[];hits=0;preview=null;previewKey='';
 const small=S.mode=='reload'||S.map=='small';W=small?130:300;const k=small?.4:1;towns=TOWNS.slice(0,small?5:9).map(([n,x,z])=>[n,x*k,z*k]);
 if(land)land.dispose();land=new THREE.PlaneGeometry(W*2+10,W*2+10,W/2|0,W/2|0);land.rotateX(-Math.PI/2);
 for(let i=0,p=land.attributes.position;i<p.count;i++)p.setY(i,H(p.getX(i),p.getZ(i)));land.computeVertexNormals();
@@ -238,6 +241,7 @@ for(let i=0;i<towns.length;i++){const [,x,z]=towns[i],[,nx,nz]=towns[(i+1)%towns
 for(const [x,z,r] of [[120,90,24],[-125,110,18],[40,-150,15]]){const pond=mk(new THREE.CylinderGeometry(r,r*.82,.45,28),'#35b5d2',x,H(x,z)+.12,z);pond.castShadow=false;for(let i=0;i<4;i++)mk(new THREE.CylinderGeometry(.35,.45,1.2,7),'#4c9a49',x+r*.65*Math.cos(i*1.7),H(x,z)+.7,z+r*.65*Math.sin(i*1.7))}
 for(const [x,z,r,h] of [[-230,-220,18,28],[220,-220,22,34],[250,220,16,25],[-245,210,20,30]]){const mountain=mk(new THREE.ConeGeometry(r,h,9),'#68736b',x,H(x,z)+h/2,z);mountain.rotation.y=rnd(0,6.3);const cap=mk(new THREE.ConeGeometry(r*.38,h*.28,9),'#d7e1df',x,H(x,z)+h*.92,z);cap.rotation.y=mountain.rotation.y}
 for(let i=0;i<30;i++){const x=rnd(-W,W),z=rnd(-W,W),r=mk(puff,i%3?'#7a8291':'#5d6878',x,H(x,z)+.35,z);r.scale.set(rnd(.8,2.2),rnd(.5,1.2),rnd(.8,2))}
+for(let i=0;i<220;i++){const x=rnd(-W,W),z=rnd(-W,W),g=mk(grassGeo,i%4?'#55b94a':'#74ca53',x,H(x,z)+.22,z);g.scale.set(rnd(.7,1.5),rnd(.8,1.8),rnd(.7,1.5));g.rotation.y=rnd(0,6.3)}
 towns.forEach(([n,tx,tz],t)=>{for(const [ox,oz] of [[0,0],[18,6],[-16,14],[6,-20]]){const x=tx+ox,z=tz+oz,y=H(x,z),c=['#f4e3b5','#ff9f7a','#9ad7e8','#d6b4ff'][t%4];houses.push([x,z]);
 for(const [dx,dz,w,d] of [[0,-4,8,.4],[-4,0,.4,8],[4,0,.4,8],[-2.5,4,3,.4],[2.5,4,3,.4]])addB(x+dx,y,z+dz,w,3,d,c);
 addB(x,y+3,z,9,.4,9,'#c4513d');for(const d of [-4,4])box(.5,1,1.8,'#5fc8ff',x+d,y+1.7,z);box(1.8,1,.5,'#5fc8ff',x,y+1.7,z-4);chest(x,y,z-2.6)}
@@ -250,12 +254,12 @@ for(let i=0;i<W/4;i++){const x=rnd(-W,W),z=rnd(-W,W),r=mk(puff,i%2?'#9aa3ad':'#3
 for(let i=0;i<16;i++){const x=rnd(-W,W),y=rnd(55,80),z=rnd(-W,W);for(let j=0;j<3;j++){const m=mk(puff,'#ffffff',x+j*4,y+(j==1?1.5:0),z);m.scale.set(4,2.5,3.5);m.castShadow=false}}
 if(S.mode=='creative')for(let i=0;i<8;i++){const x=-18+i*5,z=34+(i%3)*6,y=H(x,z),t=addB(x,y,z,.3,2,.3,'#555b66',{target:1});box(1.4,1.4,.15,'#ff3b4e',0,1,0,t.mesh);box(.6,.6,.2,'#ffffff',0,1,0,t.mesh);t.x0=x-.7;t.x1=x+.7;t.y1=y+2.7}}
 function model(c){const g=new THREE.Group();
-g.legs=[-.2,.2].map(x=>box(.22,.7,.25,'#2b3a55',x,.35,0,g));
+g.legs=[-.2,.2].map(x=>mk(new THREE.CylinderGeometry(.14,.17,.7,8),'#2b3a55',x,.35,0,g));
 mk(new THREE.CylinderGeometry(.3,.44,.75,8),c,0,1.05,0,g);
 mk(new THREE.SphereGeometry(.34,10,8),'#ffd9b0',0,1.72,0,g);
 box(.5,.14,.12,'#16243a',0,1.77,.3,g);
 box(.04,.3,.04,'#16243a',0,2.15,0,g);mk(new THREE.SphereGeometry(.11,6,5),c,0,2.33,0,g);
-g.weapon=gunModel(0,0,g);g.weaponW=0;g.weaponR=0;g.weaponKind='gun';g.arms=[-.43,.43].map(x=>box(.16,.62,.18,c,x,1.08,0,g));box(.46,.52,.24,'#2b3a55',0,1.12,-.4,g);world.add(g);return g}
+g.weapon=gunModel(0,0,g);g.weaponW=0;g.weaponR=0;g.weaponKind='gun';g.arms=[-.43,.43].map(x=>mk(new THREE.CylinderGeometry(.11,.13,.62,8),c,x,1.08,0,g));box(.46,.52,.24,'#2b3a55',0,1.12,-.4,g);world.add(g);return g}
 function spawn(name,bot,c,x,z){const a={name,bot,color:c,x,y:70,z,vy:0,yaw:rnd(0,6.3),pitch:-.2,max:bot?S.botHp:S.hp,maxSh:Math.max(100,bot?0:S.shield),kick:0,hp:bot?S.botHp:S.hp,sh:bot?0:S.shield,mats:bot?60:S.mats,inv:[{k:'mallet'}],sel:0,alive:true,drop:true,cd:0,think:rnd(0,.3),seen:0,side:0,slide:0,kills:0,g:model(c)};A.push(a);return a}
 
 function lobby(){reset();state='lobby';from='lobby';idle=model('#ffcf3a');idle.position.set(12,H(12,12),12);storm.visible=false;show('lobby')}
@@ -312,17 +316,28 @@ if(g){const m=new THREE.Mesh(unit,glow);m.position.set(o.x+dir.x*wall/2,o.y-.2+d
 if(tgt)hurt(tgt,g?perPellet*RAR[it.r][2]*(a.bot?.6:S.dmg)*(headshot?2:1):20*(a.bot?1:S.dmg),a,false,headshot);
 else if(hit){if(hit.target&&a===me){hits++;beep(1200,.15);const m=hit.mesh;m.scale.y=.3;setTimeout(()=>m.scale.y=1,900)}if(!g&&hit.wood)a.mats=Math.min(500,a.mats+10);if(hit.hp<1e9&&(hit.hp-=g?perPellet*RAR[it.r][2]:50)<=0)remove(hit)}}}
 
-function place(a,type){const free=(S.unlimited||S.mode=='creative')&&!a.bot;if(!S.building||(a.mats<10&&!free))return;
+function buildData(a,type){if(!S.building)return null;
+const free=(S.unlimited||S.mode=='creative')&&!a.bot;if(a.mats<10&&!free)return null;
 const q=(Math.round(a.yaw/(Math.PI/2))%4+4)%4,dx=[0,1,0,-1][q],dz=[1,0,-1,0][q];
 let x=Math.floor(a.x/4)*4+2,z=Math.floor(a.z/4)*4+2,y=Math.round(a.y/3)*3;
 const step=[2,4,4,0][type];x+=dx*step;z+=dz*step;if(type==3)y+=3;
-const key=[type,x,y,z,type==0?q%2:type==2?q:0].join();if(O.some(o=>o.key==key))return;
-const e={key,hp:150,type},c='#d99a4e';
-if(type==0)addB(x,y,z,q%2?.3:4,3,q%2?4:.3,c,e);
-else if(type==1)addB(x,y-.2,z,4,.3,4,c,e);
-else if(type==3){const o=addB(x,y,z,4,.3,4,c,e);mk(new THREE.ConeGeometry(2.8,1.5,4),'#c4513d',0,.9,0,o.mesh).rotation.y=Math.PI/4}
-else{const g=new THREE.Group();g.position.set(x,y+1.5,z);g.rotation.y=q*Math.PI/2;box(4,.25,5,c,0,0,0,g).rotation.x=-Math.atan(.75);world.add(g);solid(x,y,z,4,3,4,g,{...e,ramp:q})}
-if(!free)a.mats-=10}
+const key=[type,x,y,z,type==0?q%2:type==2?q:0].join();
+return{x,y,z,q,key,free,valid:!O.some(o=>o.key===key)}}
+function buildPiece(type,q,x,y,z,e){const c='#d99a4e',trim='#74451f',g=new THREE.Group();
+if(type==0){g.position.set(x,y,z);g.rotation.y=q%2?Math.PI/2:0;box(4,3,.3,c,0,1.5,0,g);box(.18,3,.38,trim,-1.8,1.5,0,g);box(.18,3,.38,trim,1.8,1.5,0,g);box(3.8,.18,.38,trim,0,2.85,0,g);world.add(g);solid(x,y,z,q%2?.3:4,3,q%2?4:.3,g,e)}
+else if(type==1){g.position.set(x,y-.2,z);box(4,.3,4,c,0,0,0,g);for(const xx of [-1.8,-.6,.6,1.8])box(.16,.38,4,trim,xx,.04,0,g);world.add(g);solid(x,y-.2,z,4,.3,4,g,e)}
+else if(type==3){g.position.set(x,y,z);box(4,.3,4,c,0,.15,0,g);const roof=mk(new THREE.ConeGeometry(2.8,1.5,4),'#c4513d',0,1.05,0,g);roof.rotation.y=Math.PI/4;world.add(g);solid(x,y,z,4,.3,4,g,e)}
+else{g.position.set(x,y+1.5,z);g.rotation.y=q*Math.PI/2;box(4,.25,5,c,0,0,0,g).rotation.x=-Math.atan(.75);for(const xx of [-1.6,0,1.6])box(.12,.14,5,trim,xx,.12,0,g).rotation.x=-Math.atan(.75);world.add(g);solid(x,y,z,4,3,4,g,{...e,ramp:q})}}
+function place(a,type){const d=buildData(a,type);if(!d||!d.valid)return;buildPiece(type,d.q,d.x,d.y,d.z,{key:d.key,hp:150,type});if(!d.free)a.mats-=10}
+const previewGreen=new THREE.MeshBasicMaterial({color:0x65ff82,transparent:true,opacity:.32,wireframe:true,depthWrite:false}),previewRed=new THREE.MeshBasicMaterial({color:0xff5267,transparent:true,opacity:.38,wireframe:true,depthWrite:false});
+function buildPreview(){if(!build||state!='play'||!me){if(preview)preview.visible=false;return}const d=buildData(me,piece);if(!d){if(preview)preview.visible=false;return}const key=[d.key,d.valid].join('|');
+if(!preview){preview=new THREE.Group();world.add(preview)}
+if(previewKey!==key){previewKey=key;previewValid=d.valid;while(preview.children.length)preview.remove(preview.children[0]);const mat=d.valid?previewGreen:previewRed;
+if(piece==0){const m=new THREE.Mesh(new THREE.BoxGeometry(4,3,.3),mat);m.position.y=1.5;preview.add(m);preview.position.set(d.x,d.y,d.z);preview.rotation.set(0,d.q%2?Math.PI/2:0,0)}
+else if(piece==1){preview.add(new THREE.Mesh(new THREE.BoxGeometry(4,.3,4),mat));preview.position.set(d.x,d.y-.2,d.z);preview.rotation.set(0,0,0)}
+else if(piece==3){preview.add(new THREE.Mesh(new THREE.BoxGeometry(4,.3,4),mat));const cone=new THREE.Mesh(new THREE.ConeGeometry(2.8,1.5,4),mat);cone.position.y=1.05;cone.rotation.y=Math.PI/4;preview.add(cone);preview.position.set(d.x,d.y,d.z);preview.rotation.set(0,0,0)}
+else{const ramp=new THREE.Mesh(new THREE.BoxGeometry(4,.25,5),mat);ramp.rotation.x=-Math.atan(.75);preview.add(ramp);preview.position.set(d.x,d.y+1.5,d.z);preview.rotation.set(0,d.q*Math.PI/2,0)}}
+preview.visible=true}
 function edit(){const h=cast(eye(me),dirOf(me.yaw,me.pitch),8)[1];if(!h||h.type!==0)return;remove(h);
 const ax=h.x1-h.x0>1,x=(h.x0+h.x1)/2,z=(h.z0+h.z1)/2,part=(off,y,len,ht)=>addB(x+(ax?off:0),y,z+(ax?0:off),ax?len:.3,ht,ax?.3:len,'#d99a4e',{hp:60});
 part(-1.5,h.y0,1,3);part(1.5,h.y0,1,3);part(0,h.y0+2.3,2,.7)}
@@ -425,6 +440,7 @@ if(on&&Math.hypot(a.x-st.x,a.z-st.z)>st.r)hurt(a,(1+st.phase)*dt,null,true);if(s
 T=T.filter(t=>(t.t-=dt)>0||(world.remove(t.m),false));
 OP=OP.filter(l=>(l.lid.rotation.x=Math.max(-2,l.lid.rotation.x-dt*5))>-2);
 for(const l of L)if(l.item.k!='chest'){l.m.rotation.y+=dt*2;l.m.position.y=l.base+Math.sin(time*2+l.phase)*.12}
+buildPreview();
 const a=me,d=dirOf(a.yaw,a.pitch+a.kick),e=eye(a),o={x:e.x-Math.cos(a.yaw)*.8,y:e.y+.3,z:e.z+Math.sin(a.yaw)*.8};
 const D=Math.max(.5,cast(o,{x:-d.x,y:-d.y,z:-d.z},held('aim')?2.5:5)[0]-.2);
 sun.target.position.set(a.x,a.y,a.z);sun.position.set(a.x+30,a.y+60,a.z+20);cam.position.set(o.x-d.x*D,o.y-d.y*D,o.z-d.z*D);cam.lookAt(o.x+d.x*20,o.y+d.y*20,o.z+d.z*20);
