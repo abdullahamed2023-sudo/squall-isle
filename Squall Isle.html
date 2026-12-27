@@ -416,7 +416,7 @@ function open(id){if(state!='menu')from=state;state='menu';show(id);$('give').hi
 if(from=='pause')for(const a of A){const li=document.createElement('li');li.textContent=`${a.name} ${a.bot||''}: ${a.alive?Math.ceil(a.hp)+' health':'out'}`;$('status').append(li)}}
 function back(){state=from=='pause'?'pause':'lobby';show(state)}
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.m));document.querySelectorAll('.back').forEach(b=>b.onclick=back);
-$('play').onclick=$('astart').onclick=start;$('resume').onclick=resume;$('quit').onclick=$('aend').onclick=$('again').onclick=lobby;
+$('play').onclick=$('astart').onclick=()=>start();$('resume').onclick=resume;$('quit').onclick=$('aend').onclick=$('again').onclick=lobby;
 $('host-online').onclick=hostOnline;$('join-online').onclick=joinOnline;
 $('gear').onclick=()=>open('settings');$('adminbtn').onclick=$('padmin').onclick=()=>open('admin');
 $('give').onclick=()=>{me.max=me.hp=S.hp;me.maxSh=Math.max(100,S.shield);me.sh=S.shield;me.mats=S.mats;$('note').textContent='Applied to you.'};
