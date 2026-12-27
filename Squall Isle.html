@@ -40,6 +40,14 @@ input{-webkit-user-select:text;user-select:text}.num{display:flex;flex-wrap:wrap
 #gate input{width:100%;box-sizing:border-box;padding:12px;border:2px solid #fff;border-radius:10px;font-size:18px}
 #gate button{width:100%;margin-top:4px}
 #gate-error{min-height:22px;color:#ff9bad;font-family:system-ui,sans-serif}
+#admin-gate{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:20px;background:#10243dcc}
+#admin-gate[hidden]{display:none!important}
+#admin-gate-card{width:min(340px,100%);padding:24px;border:3px solid #16243a;border-radius:18px;background:#fffdf4;color:#16243a;box-shadow:0 18px 60px #0009;text-align:center}
+#admin-gate-card h2{font-size:32px}
+#admin-gate-card p{margin:8px 0 14px;color:#526175}
+#admin-gate-card form{display:grid;gap:10px}
+#admin-gate-card input{padding:11px;border:2px solid #16243a;border-radius:10px;font-size:18px}
+#admin-gate-error{min-height:20px;color:#c23652;font-weight:700}
 #lobby.panel{width:min(390px,calc(100% - 56px));background:linear-gradient(145deg,#fffdf4,#eaf7ff);box-shadow:0 18px 60px #10243d55}
 #lobby h1{font-size:52px;letter-spacing:.5px;text-align:center;color:#16243a}
 .eyebrow{font:700 12px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#247d91;text-align:center}
@@ -80,6 +88,9 @@ input{-webkit-user-select:text;user-select:text}.num{display:flex;flex-wrap:wrap
 <div id="gate-error" role="alert"></div>
 </div>
 </div>
+<div id="admin-gate" hidden role="dialog" aria-modal="true" aria-labelledby="admin-gate-title">
+<div id="admin-gate-card"><h2 id="admin-gate-title">Admin access</h2><p>Enter the private admin code.</p><form id="admin-gate-form"><input id="admin-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Admin code" required><button type="submit">Unlock admin</button></form><div id="admin-gate-error" role="alert"></div><button id="admin-gate-cancel">Cancel</button></div>
+</div>
 <canvas id="c"></canvas>
 <div id="lobby" class="panel"><div class="eyebrow">Battle. Build. Outlast.</div><h1>Squall Isle</h1>
 <button class="mode" data-m="royale">Battle Royale<small>Last one standing.</small></button>
@@ -87,7 +98,7 @@ input{-webkit-user-select:text;user-select:text}.num{display:flex;flex-wrap:wrap
 <button class="mode" data-m="creative">Creative<small>Free building and target practice.</small></button>
 <button id="play">Play solo</button>
 <div id="online-card"><h3>Play online</h3><div class="room-row"><input id="room-code" maxlength="6" placeholder="ROOM CODE" autocapitalize="characters" spellcheck="false"><button id="host-online">Host</button><button id="join-online">Join</button></div><div id="net-status">Create a room, then share the 6-letter code.</div></div>
-<button id="gear">Settings</button><button id="adminbtn" hidden>Admin</button><div id="pad"></div></div>
+<button id="gear">Settings</button><button id="adminbtn">Admin</button><div id="pad"></div></div>
 <div id="settings" class="panel" hidden><h2>Settings</h2><div id="opts"></div><p><b>Keyboard/mouse:</b> WASD move, mouse aim, left click fire/place, right click aim, Space jump, C crouch, E use, Q build, X switch, F edit, H heal, Shift sprint, P pause.</p><p><b>Controller:</b> left stick move, right stick aim, R2 fire/place, L2 aim, ✕ jump, ○ crouch, □ use/reload, △ and L1/R1 switch, L3 sprint, R3 build, D-pad up edit, D-pad down heal, Options pause.</p><p><b>iPad/touch:</b> left side moves, right side aims. Use the on-screen Build, Swap, Edit, Heal, Use, Crouch, Jump and Fire buttons.</p><button class="back">Back</button></div>
 <div id="admin" class="panel admin-panel" hidden><div class="admin-head"><h2>Admin panel</h2><small>Match controls and rules</small></div><div class="admin-grid"><section class="admin-section"><h3>Match rules</h3><div id="setup"></div></section><section class="admin-section"><h3>Match actions</h3><div class="admin-actions"><button id="save">Save rules</button><button id="astart">Start match</button><button id="aend">End match</button><button id="give">Give resources</button></div><div id="note"></div><ul id="status"></ul></section><section class="admin-section"><h3>Bot difficulty</h3><div id="botlist"></div></section></div><button class="back">Back</button></div>
 <div id="hud" hidden>
@@ -95,7 +106,7 @@ input{-webkit-user-select:text;user-select:text}.num{display:flex;flex-wrap:wrap
 <canvas id="map" width="140" height="140"></canvas><div id="feed"></div><div id="cross">+</div><div id="tip"></div><div id="place"></div><div id="inv"></div>
 <div id="touch"><button data-a="build">Build</button><button data-a="swap">Swap</button><button data-a="pause">Pause</button><button data-a="edit">Edit</button><button data-a="heal">Heal</button><button data-a="use">Use</button><button data-a="crouch">Crouch</button><button data-a="jump">Jump</button><button data-a="fire">Fire</button></div>
 </div>
-<div id="pause" class="panel" hidden><h2>Paused</h2><button id="resume">Resume</button><button id="padmin" hidden>Admin</button><button id="quit">End match</button></div>
+<div id="pause" class="panel" hidden><h2>Paused</h2><button id="resume">Resume</button><button id="padmin">Admin</button><button id="quit">End match</button></div>
 <div id="end" class="panel end-panel" hidden><div id="endbadge">🏆</div><h1 id="endtitle"></h1><div id="endinfo"></div><div id="endstats"><div class="stat"><strong id="end-place">#1</strong><span>Place</span></div><div class="stat"><strong id="end-kills">0</strong><span>Eliminations</span></div><div class="stat"><strong id="end-survival">0s</strong><span>Survival</span></div></div><button id="again">Back to lobby</button></div>
 <script>
 (() => {
@@ -129,6 +140,18 @@ error.textContent='Incorrect pass.';
 input.select();
 }catch(e){error.textContent='Could not verify the pass in this browser.';}
 });
+})();
+</script>
+<script>
+(() => {
+const $=id=>document.getElementById(id),dialog=$('admin-gate'),form=$('admin-gate-form'),input=$('admin-code'),error=$('admin-gate-error');
+const adminHash='78b02491d827660a180ba6da5ac5daff2cde6438a19cc9f3edd31e3a7fb66cd3';
+const hash=async text=>{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')};
+const unlock=()=>{sessionStorage.setItem('squall-admin','1');$('adminbtn').hidden=false;$('padmin').hidden=false;dialog.hidden=true;input.value='';error.textContent='';};
+window.requestAdmin=()=>{if(sessionStorage.getItem('squall-admin')==='1'){unlock();return true}dialog.hidden=false;input.focus();return false};
+if(sessionStorage.getItem('squall-admin')==='1')unlock();
+form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='Checking...';try{if(await hash(input.value)===adminHash){unlock();return}error.textContent='Incorrect admin code.';input.select()}catch(e){error.textContent='Could not verify the admin code.'}});
+$('admin-gate-cancel').onclick=()=>{dialog.hidden=true;input.value='';error.textContent=''};
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -425,12 +448,11 @@ function back(){state=from=='pause'?'pause':'lobby';show(state)}
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>setMode(b.dataset.m));document.querySelectorAll('.back').forEach(b=>b.onclick=back);
 $('play').onclick=$('astart').onclick=()=>start();$('resume').onclick=resume;$('quit').onclick=$('aend').onclick=$('again').onclick=lobby;
 $('host-online').onclick=hostOnline;$('join-online').onclick=joinOnline;
-$('gear').onclick=()=>open('settings');$('adminbtn').onclick=$('padmin').onclick=()=>open('admin');
+$('gear').onclick=()=>open('settings');$('adminbtn').onclick=$('padmin').onclick=()=>{if(requestAdmin())open('admin')};
 $('give').onclick=()=>{me.max=me.hp=S.hp;me.maxSh=Math.max(100,S.shield);me.sh=S.shield;me.mats=S.mats;$('note').textContent='Applied to you.'};
 $('save').onclick=async()=>{save();if(!db){$('note').textContent='Saved on this device only.';return}
 try{const d={diffs};for(const k of KEYS)d[k]=S[k];await db.doc('config/match').set(d);$('note').textContent='Saved on the server for everyone who plays your link.'}catch(e){$('note').textContent='The server did not save the rules.'}};
-const reveal=()=>$('adminbtn').hidden=$('padmin').hidden=false;
-async function connect(){if(!window.claude){reveal();return}try{const u=await window.claude.use('user');if(u&&await u.isOwner())reveal();db=await window.claude.use('db');if(db)db.doc('config/match').onSnapshot(s=>{if(s.exists)load(s.data())})}catch(e){}}
+async function connect(){if(!window.claude)return;try{db=await window.claude.use('db');if(db)db.doc('config/match').onSnapshot(s=>{if(s.exists)load(s.data())})}catch(e){}}
 addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}});
 addEventListener('resize',apply);
 
