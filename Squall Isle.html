@@ -190,8 +190,8 @@ function end(win){state='end';$('endtitle').textContent=win?'You win!':'Eliminat
 function beep(f,t,v=.05,type='square'){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+t)}
 function feed(t){const d=document.createElement('div');d.textContent=t;$('feed').append(d);setTimeout(()=>d.remove(),4000)}
 
-function hurt(a,n,by,inStorm){if(!a.alive||state!='play'||(a===me&&S.mode=='creative'))return;const total=n;if(!inStorm){const s=Math.min(a.sh,n);a.sh-=s;n-=s}a.hp-=n;
-if(by===me){pop(a,total);$('cross').textContent='✕';beep(900,.07);setTimeout(()=>$('cross').textContent='+',150)}
+function hurt(a,n,by,inStorm,headshot=false){if(!a.alive||state!='play'||(a===me&&S.mode=='creative'))return;const total=n;if(!inStorm){const s=Math.min(a.sh,n);a.sh-=s;n-=s}a.hp-=n;
+if(by===me){pop(a,headshot?'HEADSHOT':total);$('cross').textContent=headshot?'✦':'✕';beep(headshot?1200:900,.07);setTimeout(()=>$('cross').textContent='+',150)}
 if(by&&a.bot){a.threat=by;a.threatT=3;if(S.building&&!a.drop&&Math.random()<DIFF[a.bot][4]*.4){a.yaw=Math.atan2(by.x-a.x,by.z-a.z);place(a,0)}}
 if(a.hp<=0)die(a,by)}
 function die(a,by){a.alive=a.g.visible=false;a.hp=0;a.inv.slice(1).forEach((it,i)=>drop(a.x+i*.7,floorAt(a.x,a.z,a.y),a.z,it));a.inv=[{k:'mallet'}];a.sel=0;
@@ -203,11 +203,11 @@ function reload(a){const it=a.inv[a.sel];if(it.k=='gun'&&it.ammo<GUNS[it.w][3]){
 function attack(a,o,d){const it=a.inv[a.sel];
 if(it.k=='med'||it.k=='shield'){const key=it.k=='med'?'hp':'sh';const cap=key=='hp'?a.max:a.maxSh;if(a[key]<cap){a[key]=Math.min(cap,a[key]+50);a.inv.splice(a.sel,1);a.sel=0;a.cd=1.5}return}
 const g=it.k=='gun'&&GUNS[it.w];if(g&&!(a===me&&S.ammo)){if(!it.ammo)return reload(a);it.ammo--}
-a.cd=g?g[2]:.45;if(g&&a===me&&!S.norecoil)a.kick+=[.025,.012,.07,.1][it.w];if(a===me)beep(g?[320,480,140,90][it.w]:110,.08,.04,'sawtooth');let [wall,hit]=cast(o,d,g?g[4]:3.2),tgt=null;
+a.cd=g?g[2]:.45;if(g&&a===me&&!S.norecoil)a.kick+=[.025,.012,.07,.1][it.w];if(a===me)beep(g?[320,480,140,90][it.w]:110,.08,.04,'sawtooth');let [wall,hit]=cast(o,d,g?g[4]:3.2),tgt=null,headshot=false;
 for(const e of A){if(e===a||!e.alive)continue;const x=e.x-o.x,y=e.y+1.1-o.y,z=e.z-o.z,t=x*d.x+y*d.y+z*d.z;
-if(t>0&&t<wall&&Math.hypot(d.x*t-x,d.z*t-z)<(g?.65:1.1)&&Math.abs(d.y*t-y)<1.2){wall=t;tgt=e;hit=null}}
+if(t>0&&t<wall&&Math.hypot(d.x*t-x,d.z*t-z)<(g?.65:1.1)&&Math.abs(d.y*t-y)<1.2){wall=t;tgt=e;hit=null;headshot=o.y+d.y*t-e.y>1.65}}
 if(g){const m=new THREE.Mesh(unit,glow);m.position.set(o.x+d.x*wall/2,o.y-.2+d.y*wall/2,o.z+d.z*wall/2);m.scale.set(.05,.05,wall);m.lookAt(o.x+d.x*wall,o.y-.2+d.y*wall,o.z+d.z*wall);world.add(m);T.push({m,t:.06})}
-if(tgt)hurt(tgt,g?g[1]*RAR[it.r][2]*(a.bot?.6:S.dmg):20*(a.bot?1:S.dmg),a);
+if(tgt)hurt(tgt,g?g[1]*RAR[it.r][2]*(a.bot?.6:S.dmg)*(headshot?2:1):20*(a.bot?1:S.dmg),a,false,headshot);
 else if(hit){if(hit.target&&a===me){hits++;beep(1200,.15);const m=hit.mesh;m.scale.y=.3;setTimeout(()=>m.scale.y=1,900)}if(!g&&hit.wood)a.mats=Math.min(500,a.mats+10);if(hit.hp<1e9&&(hit.hp-=g?g[1]:50)<=0)remove(hit)}}
 
 function place(a,type){const free=(S.unlimited||S.mode=='creative')&&!a.bot;if(!S.building||(a.mats<10&&!free))return;
@@ -236,7 +236,7 @@ const f=floorAt(a.x,a.z,a.y);
 if(a.drop){a.y-=11*dt;if(a.y<=f){a.y=f;a.drop=false}}
 else{const ground=a.y<=f+.05&&a.vy<=0;
 if(jump&&wall&&wall.y1-a.y<=3.4&&a.vy<3)a.vy=Math.sqrt(48*(wall.y1-a.y+.3));else if(jump&&ground)a.vy=8;
-a.vy-=22*dt;a.y+=a.vy*dt;if(a.y<f||(ground&&a.vy<0&&a.y-f<.5)){a.y=f;a.vy=0}}
+a.vy-=22*dt;a.y+=a.vy*dt;if(a.y<f||(ground&&a.vy<0&&a.y-f<.5)){if(a.vy<-14&&a.y<f)hurt(a,(Math.abs(a.vy)-14)*4,null,false);a.y=f;a.vy=0}}
 a.g.position.set(a.x,a.y,a.z);a.g.rotation.y=a.yaw;a.g.scale.y=a.crouch?.7:1;
 const sw=Math.hypot(vx,vz)>.5?Math.sin(time*11)*.6:0;a.g.legs[0].rotation.x=sw;a.g.legs[1].rotation.x=-sw;a.g.arms[0].rotation.x=-sw;a.g.arms[1].rotation.x=sw-.9;return wall}
 
@@ -289,7 +289,7 @@ p.buttons.forEach((b,i)=>{if((b.pressed||b.value>.4)&&PAD[i])n.add(PAD[i])})}
 $('pad').textContent=p?'Controller connected. Press ✕ to play.':'No controller detected. Pair it, then press any button.';
 $('touch').style.visibility=p?'hidden':'visible';was=now;now=n;return{mx:clamp(mx,-1,1),my:clamp(my,-1,1),lx,ly}}
 
-function pop(a,n){const v=new THREE.Vector3(a.x,a.y+2.2,a.z).project(cam);if(v.z>1)return;const d=document.createElement('div');d.className='dmg';d.textContent=Math.round(n);d.style.left=(v.x+1)*50+'%';d.style.top=(1-v.y)*50+'%';$('hud').append(d);setTimeout(()=>d.remove(),600)}
+function pop(a,n){const v=new THREE.Vector3(a.x,a.y+2.2,a.z).project(cam);if(v.z>1)return;const d=document.createElement('div');d.className='dmg';d.textContent=typeof n=='string'?n:Math.round(n);d.style.left=(v.x+1)*50+'%';d.style.top=(1-v.y)*50+'%';$('hud').append(d);setTimeout(()=>d.remove(),600)}
 function muzzle(a){const e=eye(a);return{x:e.x-Math.cos(a.yaw)*.8,y:e.y+.3,z:e.z+Math.sin(a.yaw)*.8}}
 function assist(a,dt){const o=muzzle(a),d=dirOf(a.yaw,a.pitch);let best,min=.22;
 for(const e of A){if(e===a||!e.alive)continue;const [v,l]=toward(o,e),ang=Math.acos(clamp(v.x*d.x+v.y*d.y+v.z*d.z,-1,1));if(ang<min&&l<90&&cast(o,v,l)[0]>=l){min=ang;best=v}}
@@ -307,7 +307,7 @@ if(hit('heal')){const j=a.inv.findIndex(x=>x.k=='med'&&a.hp<a.max||x.k=='shield'
 if(hit('edit'))edit();if(hit('map'))$('map').classList.toggle('big');
 a.kick=S.norecoil?0:a.kick*Math.exp(-dt*7);
 if(S.assist&&!build&&!a.drop&&(held('aim')||held('fire')))assist(a,dt);
-if(held('fire')&&!a.drop&&a.cd<=0){if(build){place(a,piece);a.cd=.2}else{const r=a.kick*.5;attack(a,muzzle(a),dirOf(a.yaw+rnd(-r,r),a.pitch+a.kick))}}
+if(held('fire')&&!a.drop&&a.cd<=0){if(build){place(a,piece);a.cd=.2}else{const moving=Math.hypot(i.mx,i.my)>.15,r=a.kick*.5+(moving&&!held('aim')?.07:0)+(a.run&&moving?.08:0);attack(a,muzzle(a),dirOf(a.yaw+rnd(-r,r),a.pitch+a.kick))}}
 const sp=S.speed*(a.slide>0?13:a.ducked?3:a.run?9:6),s=Math.sin(a.yaw),c=Math.cos(a.yaw);
 move(a,(-s*i.my-c*i.mx)*sp,(-c*i.my+s*i.mx)*sp,held('jump'),dt)}
 
